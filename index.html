@@ -49,7 +49,8 @@ select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;ba
 <main id="app"></main>
 <script src="domande.js"></script>
 <script>
-const {moduli, paragrafi, domande: D} = PANIERE;
+const {moduli, paragrafi} = PANIERE;
+const D = PANIERE.domande.filter(x => x.v);   // solo le domande dei test di autovalutazione
 const app = document.getElementById('app');
 const NOMI = {pegaso: 'Simulazione Pegaso', tutte: 'Tutte le domande', trenta: 'Test da 30', errori: 'Ripasso errori', flash: 'Flashcard'};
 const num = n => n.toLocaleString('it-IT');
@@ -94,31 +95,29 @@ function home() {
       ? `<button class="pri" data-r="${m}">Riprendi (${num(s.res.length)} di ${num(s.order.length)})</button><button data-n="${m}">Ricomincia da capo</button>`
       : `<button class="pri" data-n="${m}">${label}</button>`;
   };
-  const freq = D.filter(x => x.f).length, err = load('errori'), vere = D.filter(x => x.v).length;
+  const err = load('errori'), usati = moduli.map((m, i) => [m, i, D.filter(x => x.m === i).length]).filter(x => x[2]);
   app.innerHTML = `
     <h1>Quiz sul paniere MA1739</h1>
-    <p class="mut">Strategie organizzative e di innovazione nella P.A. ${num(D.length)} domande in ${moduli.length} moduli.</p>
+    <p class="mut">Strategie organizzative e di innovazione nella P.A. Le ${num(D.length)} domande dei test di autovalutazione, con le alternative originali.</p>
     ${err && err.res.length < err.order.length ? `<section class="mode"><h2>Ripasso errori</h2><p class="mut">Hai lasciato a metà il ripasso delle domande sbagliate.</p><button class="pri" data-r="errori">Riprendi (${num(err.res.length)} di ${num(err.order.length)})</button></section>` : ''}
-    <section class="mode"><h2>Tutte le domande</h2><p class="mut">L'intero paniere, in ordine diverso ogni volta. Puoi fermarti e riprendere quando vuoi.</p><div class="row">${btns('tutte', 'Inizia')}</div></section>
-    <section class="mode"><h2>Test da 30</h2><p class="mut">30 domande a caso da tutti i moduli.</p><div class="row">${btns('trenta', 'Inizia')}</div></section>
-    ${vere >= 30 ? `<section class="mode"><h2>Simulazione Pegaso</h2><p class="mut">30 domande prese dai test di autovalutazione, con le alternative originali (${vere} domande raccolte).</p><div class="row">${btns('pegaso', 'Inizia')}</div></section>` : ''}
+    <section class="mode"><h2>Tutte le domande</h2><p class="mut">Tutte le ${num(D.length)} domande, in ordine diverso ogni volta. Puoi fermarti e riprendere quando vuoi.</p><div class="row">${btns('tutte', 'Inizia')}</div></section>
+    <section class="mode"><h2>Test da 30</h2><p class="mut">30 domande a caso, in ordine mescolato.</p><div class="row">${btns('trenta', 'Inizia')}</div></section>
+    <section class="mode"><h2>Simulazione Pegaso</h2><p class="mut">30 domande a caso, con gli argomenti nello stesso ordine della piattaforma.</p><div class="row">${btns('pegaso', 'Inizia')}</div></section>
     <section class="mode"><h2>Flashcard</h2><p class="mut">Leggi la domanda, pensa alla risposta, poi gira la carta.</p>
       <label class="mut" for="sel">Quali carte (per un nuovo mazzo)</label>
-      <select id="sel"><option value="all">Tutte (${num(D.length)})</option><option value="freq">Solo quelle con frequenza indicata (${freq})</option>
-      ${moduli.map((m, i) => `<option value="${i}">${esc(m)} (${num(D.filter(x => x.m === i).length)})</option>`).join('')}</select>
+      <select id="sel"><option value="all">Tutte (${num(D.length)})</option>
+      ${usati.map(([m, i, n]) => `<option value="${i}">${esc(m)} (${n})</option>`).join('')}</select>
       <div class="row">${btns('flash', 'Inizia')}</div></section>
     <section class="mode"><h2>PDF delle risposte corrette</h2><p class="mut">Ogni domanda con la sola risposta giusta, da stampare o tenere sul telefono.</p>
-      <div class="row"><a class="btn" href="risposte-corrette-pegaso.pdf" download>Scarica le ${vere} dei test Pegaso</a><a class="btn" href="risposte-corrette-tutte.pdf" download>Scarica tutte (${num(D.length)})</a></div></section>`;
+      <div class="row"><a class="btn" href="risposte-corrette-pegaso.pdf" download>Scarica il PDF (${num(D.length)} domande)</a></div></section>`;
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => resume(b.dataset.r));
   app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
     const m = b.dataset.n, old = load(m);
     if (old && old.res.length > 0 && old.res.length < old.order.length && !confirm('Ricominciare da capo? I progressi di questa prova andranno persi.')) return;
     let pool = all();
-    if (m === 'pegaso') pool = pool.filter(i => D[i].v);
     if (m === 'flash') {
       const v = $('#sel').value;
-      if (v === 'freq') pool = pool.filter(i => D[i].f);
-      else if (v !== 'all') pool = pool.filter(i => D[i].m === +v);
+      if (v !== 'all') pool = pool.filter(i => D[i].m === +v);
     }
     start(m, pool);
   });
@@ -144,13 +143,12 @@ function question() {
   if (n >= S.order.length) return result();
   const id = S.order[n], x = D[id];
   if (!S.opts) {
-    // x.v = alternative vere, nell'ordine di Pegaso (x.k = indice della giusta); altrimenti automatiche e mescolate
-    S.opts = x.v ? x.v.map((s, i) => [s, i === x.k ? 1 : 0])
-      : shuffle([[x.a, 1], ...shuffle(x.w).slice(0, 3).map(i => [D[i].a, 0])]);
+    // x.v = alternative nell'ordine di Pegaso, x.k = indice della giusta
+    S.opts = x.v.map((s, i) => [s, i === x.k ? 1 : 0]);
     save();
   }
-  app.innerHTML = head(n) + `<p class="q">${esc(x.t || x.q)}</p>` +
-    S.opts.map((o, i) => `<button class="opt ${answered ? (o[1] ? 'ok' : i === S.scelta ? 'no' : '') : ''}" data-o="${i}" ${answered ? 'disabled' : ''}><b>${(x.v ? '1234' : 'ABCD')[i]}</b><span>${esc(o[0])}</span></button>`).join('') +
+  app.innerHTML = head(n) + `<p class="q">${esc(x.t)}</p>` +
+    S.opts.map((o, i) => `<button class="opt ${answered ? (o[1] ? 'ok' : i === S.scelta ? 'no' : '') : ''}" data-o="${i}" ${answered ? 'disabled' : ''}><b>${i + 1}</b><span>${esc(o[0])}</span></button>`).join('') +
     `<div aria-live="polite">${answered ? (S.opts[S.scelta][1] ? '<p class="ok-t">Giusto!</p>' : '<p class="no-t">Sbagliato. La risposta giusta è quella in verde.</p>') + dubbio(x) : ''}</div>` +
     (answered ? `<button class="pri" id="next">${S.res.length === S.order.length ? 'Vedi il risultato' : 'Avanti'}</button>` : '');
   bindHead();
@@ -168,7 +166,7 @@ function card(open = false) {
   const n = S.res.length;
   if (n >= S.order.length) return result();
   const x = D[S.order[n]];
-  app.innerHTML = head(n) + `<button class="flash" id="flip"><span class="q">${esc(x.q)}</span>${open ? `<span class="a">${esc(x.a)}</span>` : '<span class="mut">Tocca per vedere la risposta</span>'}</button>` +
+  app.innerHTML = head(n) + `<button class="flash" id="flip"><span class="q">${esc(x.t)}</span>${open ? `<span class="a">${esc(x.v[x.k])}</span>` : '<span class="mut">Tocca per vedere la risposta</span>'}</button>` +
     (open ? dubbio(x) + '<div class="row"><button id="no">Da ripassare</button><button class="pri" id="si">La sapevo</button></div>' : '');
   bindHead();
   $('#flip').onclick = () => card(!open);
@@ -186,7 +184,7 @@ function result() {
     <p class="big">${num(ok)} su ${num(tot)}</p>
     <p class="mut">${Math.round(ok / tot * 100)}% ${f ? 'di carte sapute' : 'di risposte giuste'}${tot < S.order.length ? `. Hai terminato prima della fine: ${num(S.order.length - tot)} non affrontate` : ''}.</p>
     <div class="row">${w.length ? `<button class="pri" id="again">${f ? 'Ripassa le carte non sapute' : 'Rifai solo quelle sbagliate'} (${num(w.length)})</button>` : ''}<button id="home">Torna all'inizio</button></div>
-    ${w.length ? `<h2 style="margin-top:28px">${f ? 'Da ripassare' : 'Domande sbagliate'}</h2>` + w.map(i => `<div class="rev"><p><strong>${esc(D[i].q)}</strong></p><p class="ok-t">${esc(D[i].a)}</p><p class="mut">${esc(moduli[D[i].m])} · ${esc(paragrafi[D[i].p])}</p></div>`).join('') : ''}`;
+    ${w.length ? `<h2 style="margin-top:28px">${f ? 'Da ripassare' : 'Domande sbagliate'}</h2>` + w.map(i => `<div class="rev"><p><strong>${esc(D[i].t)}</strong></p><p class="ok-t">${esc(D[i].v[D[i].k])}</p><p class="mut">${esc(moduli[D[i].m])} · ${esc(paragrafi[D[i].p])}</p></div>`).join('') : ''}`;
   $('#home').onclick = home;
   if (w.length) $('#again').onclick = () => start(f ? 'flash' : 'errori', w);
   scrollTo(0, 0);

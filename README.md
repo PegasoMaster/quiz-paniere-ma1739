@@ -1,6 +1,6 @@
 # Quiz paniere MA1739
 
-Programma per allenarsi sulle domande del paniere del Master "Strategie organizzative e di innovazione nella P.A." (2025/2026).
+Programma per allenarsi sulle 74 domande dei test di autovalutazione del Master "Strategie organizzative e di innovazione nella P.A." (2025/2026).
 
 Progetto personale di studio, non ufficiale: non è collegato all'Università Pegaso.
 
@@ -8,11 +8,11 @@ Progetto personale di studio, non ufficiale: non è collegato all'Università Pe
 
 Apri `index.html` con un doppio clic: funziona nel browser, senza installare nulla e senza internet.
 
-- **Tutte le domande**: l'intero paniere, in ordine diverso ogni volta. Si può interrompere e riprendere.
-- **Test da 30**: 30 domande a caso da tutti i moduli.
-- **Simulazione Pegaso**: 30 domande dei test di autovalutazione, con testo, alternative e ordine della piattaforma (74 domande in tutto).
+- **Tutte le domande**: tutte le 74, in ordine diverso ogni volta. Si può interrompere e riprendere.
+- **Test da 30**: 30 domande a caso, in ordine mescolato.
+- **Simulazione Pegaso**: 30 domande a caso, con gli argomenti nello stesso ordine della piattaforma.
 - **Flashcard**: domanda davanti, risposta dietro. Si può scegliere un solo modulo.
-- **PDF delle risposte corrette**: domanda e sola risposta giusta, per le 74 dei test Pegaso o per tutto il paniere.
+- **PDF delle risposte corrette**: domanda e sola risposta giusta.
 
 Alla fine di ogni prova si possono rifare solo le domande sbagliate. I progressi restano salvati nel browser che stai usando.
 
@@ -20,8 +20,8 @@ Da tastiera: `1`-`4` o `A`-`D` per rispondere, `Invio` per andare avanti. Nelle 
 
 ## Da sapere
 
-- Il paniere contiene solo la risposta giusta. Per le domande raccolte dai test di autovalutazione le alternative sono quelle originali. Per tutte le altre, le opzioni sbagliate sono prese in automatico dalle risposte di altre domande simili: non sono quelle dei test Pegaso e in qualche caso possono essere troppo facili o ambigue.
-- Le domande ripetute identiche nel paniere compaiono una volta sola, tranne quella sull'art. 101 Cost., che ha la frequenza indicata due volte.
+- Testo, alternative e ordine delle risposte sono quelli della piattaforma.
+- La domanda sull'art. 101 Cost. compare due volte, come nel paniere.
 - Le risposte che il paniere segna con "?" sono accompagnate da un avviso.
 
 ## Metterlo online con GitHub Pages
@@ -31,5 +31,5 @@ Nel repository: **Settings → Pages → Deploy from a branch → main / (root) 
 ## File
 
 - `index.html`: il programma
-- `domande.js`: le domande
-- `risposte-corrette-pegaso.pdf`, `risposte-corrette-tutte.pdf`: i PDF da scaricare
+- `domande.js`: le domande del corso; il programma usa solo le 74 con le alternative originali
+- `risposte-corrette-pegaso.pdf`: il PDF da scaricare
