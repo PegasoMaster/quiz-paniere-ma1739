@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz paniere MA1739</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f5;--card:#fff;--ink:#17211d;--mut:#5a6963;--line:#d3dbd7;--acc:#12614a;--on:#fff;--ok:#12703f;--okbg:#e0f3e7;--no:#a92a22;--nobg:#fbe6e3;--warn:#7a5200}
+@media(prefers-color-scheme:dark){:root{--bg:#111715;--card:#1a2320;--ink:#e8efec;--mut:#9fb0a9;--line:#34423d;--acc:#6fcfae;--on:#0c1a15;--ok:#7fdba4;--okbg:#17382a;--no:#ff9c92;--nobg:#432320;--warn:#e9bd67}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.75rem;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+h2{font-size:1.2rem;margin:0 0 4px}
+p{margin:0 0 12px}
+.mut{color:var(--mut);font-size:.92rem}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 16px;min-height:44px}
+button:hover:not(:disabled){border-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;color:inherit;text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 16px;min-height:44px}
+.btn:hover{border-color:var(--acc)}
+.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mode{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:14px}
+select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:12px;min-height:44px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--line);margin:12px 0 22px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.q{font-size:1.25rem;font-weight:600;line-height:1.35;margin:4px 0 18px;overflow-wrap:anywhere}
+.opt{display:flex;gap:12px;width:100%;text-align:left;margin-bottom:10px;padding:13px 14px;overflow-wrap:anywhere}
+.opt b{color:var(--mut);flex:none}
+.opt span{flex:1}
+.opt:disabled{cursor:default;color:inherit}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.no{background:var(--nobg);border-color:var(--no)}
+.ok-t{color:var(--ok);font-weight:600}.no-t{color:var(--no);font-weight:600}
+.warn{color:var(--warn);font-size:.92rem}
+.flash{display:flex;flex-direction:column;justify-content:center;width:100%;min-height:300px;text-align:center;padding:26px;border-radius:14px;margin-bottom:14px;overflow-wrap:anywhere}
+.flash .q{margin:0}
+.flash .a{border-top:1px solid var(--line);margin-top:20px;padding-top:20px;font-size:1.1rem}
+.flash .mut{margin-top:20px}
+.big{font-size:3rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.rev{border-top:1px solid var(--line);padding:14px 0}
+.rev p{margin:0 0 4px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="domande.js"></script>
+<script>
+const {moduli, paragrafi, domande: D} = PANIERE;
+const app = document.getElementById('app');
+const NOMI = {pegaso: 'Simulazione Pegaso', tutte: 'Tutte le domande', trenta: 'Test da 30', errori: 'Ripasso errori', flash: 'Flashcard'};
+const num = n => n.toLocaleString('it-IT');
+const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const $ = s => app.querySelector(s);
+
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* Sessioni salvate nel browser. La versione cambia se cambia il numero di domande. */
+const key = m => `paniere-ma1739-v3-${D.length}-${m}`;
+function load(m) { try { return JSON.parse(localStorage.getItem(key(m))); } catch { return null; } }
+function save() { try { localStorage.setItem(key(S.mode), JSON.stringify(S)); } catch {} }
+function drop(m) { try { localStorage.removeItem(key(m)); } catch {} }
+
+let S = null;      // {mode, order, res: [1|0...], opts: [[testo, giusta]...], scelta: indice in opts}
+let onKey = null;
+
+function start(mode, pool) {
+  let order = shuffle(pool);
+  if (mode === 'trenta' || mode === 'pegaso') order = order.slice(0, 30);
+  if (mode === 'pegaso') order.sort((a, b) => D[a].o - D[b].o);   // stesso ordine di argomenti della piattaforma
+  S = {mode, order, res: [], opts: null, scelta: null};
+  save(); play();
+}
+function resume(mode) { S = load(mode); play(); }
+function play() { S.mode === 'flash' ? card() : question(); }
+const all = () => D.map((_, i) => i);
+const wrong = () => S.order.filter((_, i) => S.res[i] === 0);
+
+function home() {
+  onKey = null;
+  const btns = (m, label) => {
+    const s = load(m);
+    return s && s.res.length < s.order.length
+      ? `<button class="pri" data-r="${m}">Riprendi (${num(s.res.length)} di ${num(s.order.length)})</button><button data-n="${m}">Ricomincia da capo</button>`
+      : `<button class="pri" data-n="${m}">${label}</button>`;
+  };
+  const freq = D.filter(x => x.f).length, err = load('errori'), vere = D.filter(x => x.v).length;
+  app.innerHTML = `
+    <h1>Quiz sul paniere MA1739</h1>
+    <p class="mut">Strategie organizzative e di innovazione nella P.A. ${num(D.length)} domande in ${moduli.length} moduli.</p>
+    ${err && err.res.length < err.order.length ? `<section class="mode"><h2>Ripasso errori</h2><p class="mut">Hai lasciato a metà il ripasso delle domande sbagliate.</p><button class="pri" data-r="errori">Riprendi (${num(err.res.length)} di ${num(err.order.length)})</button></section>` : ''}
+    <section class="mode"><h2>Tutte le domande</h2><p class="mut">L'intero paniere, in ordine diverso ogni volta. Puoi fermarti e riprendere quando vuoi.</p><div class="row">${btns('tutte', 'Inizia')}</div></section>
+    <section class="mode"><h2>Test da 30</h2><p class="mut">30 domande a caso da tutti i moduli.</p><div class="row">${btns('trenta', 'Inizia')}</div></section>
+    ${vere >= 30 ? `<section class="mode"><h2>Simulazione Pegaso</h2><p class="mut">30 domande prese dai test di autovalutazione, con le alternative originali (${vere} domande raccolte).</p><div class="row">${btns('pegaso', 'Inizia')}</div></section>` : ''}
+    <section class="mode"><h2>Flashcard</h2><p class="mut">Leggi la domanda, pensa alla risposta, poi gira la carta.</p>
+      <label class="mut" for="sel">Quali carte (per un nuovo mazzo)</label>
+      <select id="sel"><option value="all">Tutte (${num(D.length)})</option><option value="freq">Solo quelle con frequenza indicata (${freq})</option>
+      ${moduli.map((m, i) => `<option value="${i}">${esc(m)} (${num(D.filter(x => x.m === i).length)})</option>`).join('')}</select>
+      <div class="row">${btns('flash', 'Inizia')}</div></section>
+    <section class="mode"><h2>PDF delle risposte corrette</h2><p class="mut">Ogni domanda con la sola risposta giusta, da stampare o tenere sul telefono.</p>
+      <div class="row"><a class="btn" href="risposte-corrette-pegaso.pdf" download>Scarica le ${vere} dei test Pegaso</a><a class="btn" href="risposte-corrette-tutte.pdf" download>Scarica tutte (${num(D.length)})</a></div></section>`;
+  app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => resume(b.dataset.r));
+  app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+    const m = b.dataset.n, old = load(m);
+    if (old && old.res.length > 0 && old.res.length < old.order.length && !confirm('Ricominciare da capo? I progressi di questa prova andranno persi.')) return;
+    let pool = all();
+    if (m === 'pegaso') pool = pool.filter(i => D[i].v);
+    if (m === 'flash') {
+      const v = $('#sel').value;
+      if (v === 'freq') pool = pool.filter(i => D[i].f);
+      else if (v !== 'all') pool = pool.filter(i => D[i].m === +v);
+    }
+    start(m, pool);
+  });
+  scrollTo(0, 0);
+}
+
+function head(done) {
+  const giuste = S.res.filter(Boolean).length, x = D[S.order[done]];
+  return `<div class="top"><strong>${NOMI[S.mode]}</strong><span class="row"><button id="home">Esci</button><button id="end" ${S.res.length ? '' : 'disabled'}>Termina</button></span></div>
+    <div class="bar"><i style="width:${S.res.length / S.order.length * 100}%"></i></div>
+    <div class="top mut"><span>${num(done + 1)} di ${num(S.order.length)}</span><span>${S.mode === 'flash' ? 'Sapute' : 'Giuste'}: ${num(giuste)} su ${num(S.res.length)}</span></div>
+    <p class="mut">${esc(moduli[x.m])} · ${esc(paragrafi[x.p])}</p>`;
+}
+function bindHead() {
+  $('#home').onclick = home;
+  $('#end').onclick = () => { if (S.res.length === S.order.length || confirm('Terminare qui e vedere il risultato?')) result(); };
+}
+const dubbio = x => x.d ? '<p class="warn">Il paniere segnala questa risposta con “?”: Pegaso la considera corretta, ma potrebbe non esserlo dal punto di vista giuridico.</p>' : '';
+
+function question() {
+  // Se è già stata data la risposta (pagina ricaricata) si mostra di nuovo la correzione.
+  const answered = S.scelta !== null, n = answered ? S.res.length - 1 : S.res.length;
+  if (n >= S.order.length) return result();
+  const id = S.order[n], x = D[id];
+  if (!S.opts) {
+    // x.v = alternative vere, nell'ordine di Pegaso (x.k = indice della giusta); altrimenti automatiche e mescolate
+    S.opts = x.v ? x.v.map((s, i) => [s, i === x.k ? 1 : 0])
+      : shuffle([[x.a, 1], ...shuffle(x.w).slice(0, 3).map(i => [D[i].a, 0])]);
+    save();
+  }
+  app.innerHTML = head(n) + `<p class="q">${esc(x.t || x.q)}</p>` +
+    S.opts.map((o, i) => `<button class="opt ${answered ? (o[1] ? 'ok' : i === S.scelta ? 'no' : '') : ''}" data-o="${i}" ${answered ? 'disabled' : ''}><b>${(x.v ? '1234' : 'ABCD')[i]}</b><span>${esc(o[0])}</span></button>`).join('') +
+    `<div aria-live="polite">${answered ? (S.opts[S.scelta][1] ? '<p class="ok-t">Giusto!</p>' : '<p class="no-t">Sbagliato. La risposta giusta è quella in verde.</p>') + dubbio(x) : ''}</div>` +
+    (answered ? `<button class="pri" id="next">${S.res.length === S.order.length ? 'Vedi il risultato' : 'Avanti'}</button>` : '');
+  bindHead();
+  const pick = o => { S.scelta = o; S.res.push(S.opts[o][1]); save(); question(); };
+  const next = () => { S.opts = S.scelta = null; save(); S.res.length === S.order.length ? result() : (question(), scrollTo(0, 0)); };
+  if (answered) { $('#next').onclick = next; $('#next').focus(); }
+  else app.querySelectorAll('.opt').forEach(b => b.onclick = () => pick(+b.dataset.o));
+  onKey = k => {
+    const i = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'abcd'.indexOf(k.toLowerCase());
+    if (!answered && k.length === 1 && i >= 0 && i < S.opts.length) pick(i);
+  };
+}
+
+function card(open = false) {
+  const n = S.res.length;
+  if (n >= S.order.length) return result();
+  const x = D[S.order[n]];
+  app.innerHTML = head(n) + `<button class="flash" id="flip"><span class="q">${esc(x.q)}</span>${open ? `<span class="a">${esc(x.a)}</span>` : '<span class="mut">Tocca per vedere la risposta</span>'}</button>` +
+    (open ? dubbio(x) + '<div class="row"><button id="no">Da ripassare</button><button class="pri" id="si">La sapevo</button></div>' : '');
+  bindHead();
+  $('#flip').onclick = () => card(!open);
+  $('#flip').focus({preventScroll: true});
+  const vote = v => { S.res.push(v); save(); card(); scrollTo(0, 0); };
+  if (open) { $('#no').onclick = () => vote(0); $('#si').onclick = () => vote(1); }
+  onKey = k => { if (open && k === '1') vote(0); if (open && k === '2') vote(1); };
+}
+
+function result() {
+  onKey = null;
+  const tot = S.res.length, ok = S.res.filter(Boolean).length, w = wrong(), f = S.mode === 'flash';
+  drop(S.mode);
+  app.innerHTML = `<h1>${NOMI[S.mode]}: risultato</h1>
+    <p class="big">${num(ok)} su ${num(tot)}</p>
+    <p class="mut">${Math.round(ok / tot * 100)}% ${f ? 'di carte sapute' : 'di risposte giuste'}${tot < S.order.length ? `. Hai terminato prima della fine: ${num(S.order.length - tot)} non affrontate` : ''}.</p>
+    <div class="row">${w.length ? `<button class="pri" id="again">${f ? 'Ripassa le carte non sapute' : 'Rifai solo quelle sbagliate'} (${num(w.length)})</button>` : ''}<button id="home">Torna all'inizio</button></div>
+    ${w.length ? `<h2 style="margin-top:28px">${f ? 'Da ripassare' : 'Domande sbagliate'}</h2>` + w.map(i => `<div class="rev"><p><strong>${esc(D[i].q)}</strong></p><p class="ok-t">${esc(D[i].a)}</p><p class="mut">${esc(moduli[D[i].m])} · ${esc(paragrafi[D[i].p])}</p></div>`).join('') : ''}`;
+  $('#home').onclick = home;
+  if (w.length) $('#again').onclick = () => start(f ? 'flash' : 'errori', w);
+  scrollTo(0, 0);
+}
+
+addEventListener('keydown', e => {
+  if (onKey && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) onKey(e.key);
+});
+home();
+</script>
+</body>
+</html>
